@@ -1,1 +1,99 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
+import 'home_page.dart';
+import 'login_page.dart';
 
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const MojarDuniya());
+}
+
+class MojarDuniya extends StatelessWidget {
+  const MojarDuniya({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'সাফায়েতের মজার দুনিয়া',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.hasData) return const HomePage();
+          return const LoginPage();
+        },
+      ),
+    );
+  }
+}import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final phone = TextEditingController();
+  final pass = TextEditingController();
+  final name = TextEditingController();
+  bool agreed = false;
+  String msg = '';
+
+  String get email => '${phone.text.trim()}@mojar.app';
+
+  Future<void> login() async {
+    try {
+      await FirebaseAuth.instance
+          .signInWithEmailAndPassword(email: email, password: pass.text);
+    } catch (e) {
+      setState(() => msg = 'লগইন হয়নি। নাম্বার বা পাসওয়ার্ড ঠিক আছে কিনা দেখুন, অথবা আবেদন করুন।');
+    }
+  }
+
+  Future<void> apply() async {
+    if (!agreed) {
+      setState(() => msg = 'আগে নিয়ম পড়ে টিক দিন।');
+      return;
+    }
+    await FirebaseFirestore.instance.collection('applications').add({
+      'name': name.text.trim(),
+      'phone': phone.text.trim(),
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    setState(() => msg = 'আবেদন জমা হয়েছে। ২৪ ঘণ্টার মধ্যে আপনার হোয়াটসঅ্যাপে জানানো হবে।');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(24), children: [
+          const SizedBox(height: 40),
+          const Text('সাফায়েতের মজার দুনিয়া',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 30),
+          TextField(controller: name, decoration: const InputDecoration(labelText: 'নাম (আবেদনের জন্য)')),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'হোয়াটসঅ্যাপ নাম্বার')),
+          TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'পাসওয়ার্ড (লগইনের জন্য)')),
+          CheckboxListTile(
+            value: agreed,
+            onChanged: (v) => setState(() => agreed = v ?? false),
+            title: const Text('আমি নিয়ম ও শর্ত পড়েছি'),
+          ),
+          ElevatedButton(onPressed: login, child: const Text('লগইন')),
+          OutlinedButton(onPressed: apply, child: const Text('একাউন্টের জন্য আবেদন করুন')),
+          const SizedBox(height: 12),
+          Text(msg, textAlign: TextAlign.center),
+        ]),
+      ),
+    );
+  }
+}
